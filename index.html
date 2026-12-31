@@ -1,0 +1,209 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Meus bônus 2027</title>
+<meta name="claude:search" content="Controle de bônus por serviços em 2027. A pessoa anota quantos serviços fez em cada dia e vê os bônus diário, semanal e mensal, com resumo por semana, por mês e do ano. Calculadora de metas e produtividade para celular.">
+<style>
+:root{--bg:#f4f6f8;--card:#fff;--ink:#16202a;--mut:#5d6b78;--line:#dde3e9;--acc:#0b6bcb;--ok:#137a46;--okbg:#e3f5ea}
+@media (prefers-color-scheme:dark){:root{--bg:#10151b;--card:#19212a;--ink:#e8eef4;--mut:#9aa8b6;--line:#2c3844;--acc:#4ea8ff;--ok:#5fd596;--okbg:#153426}}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.4 system-ui,sans-serif}
+main{max-width:620px;margin:auto;padding:14px}
+h1{font-size:20px;margin:4px 0 12px}h2{font-size:16px;margin:0 0 8px}
+section{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:14px;margin-bottom:12px}
+button,input,select{font:inherit;color:var(--ink);background:var(--card);border:1px solid var(--line);border-radius:8px;padding:8px;min-width:0}
+button{cursor:pointer}button:disabled,input:disabled{opacity:.45;cursor:default}
+.row{display:flex;gap:8px;align-items:center;justify-content:space-between}
+.mut{color:var(--mut);font-size:13px}
+@media (prefers-reduced-motion:reduce){*{transition:none!important}}
+</style>
+</head>
+<body>
+<main>
+<h1>Meus bônus 2027</h1>
+<div id="status" class="mut" role="status">Carregando seus dados…</div>
+
+<style>
+#count{font-size:44px;font-weight:700;text-align:center;width:120px}
+.step{font-size:28px;width:76px;height:64px}
+#plus{background:var(--acc);border-color:var(--acc);color:#fff}
+#date{width:100%;margin-bottom:10px}
+</style>
+<section>
+<h2>Serviços do dia</h2>
+<input type="date" id="date" min="2026-12-27" max="2027-12-31" aria-label="Data">
+<div class="row"><button class="step" id="minus" disabled aria-label="Tirar um">−</button><input id="count" type="number" min="0" max="99" inputmode="numeric" disabled aria-label="Serviços feitos no dia"><button class="step" id="plus" disabled aria-label="Somar um">+</button></div>
+<p id="dayInfo" style="text-align:center;margin:10px 0 0"></p>
+</section>
+
+<style>
+#month{flex:1;font-weight:600;text-align:center}
+.big{font-size:32px;font-weight:700;color:var(--ok)}
+progress{width:100%;height:10px;accent-color:var(--acc)}
+.line{display:flex;justify-content:space-between;border-top:1px solid var(--line);padding:6px 0}
+</style>
+<section>
+<div class="row"><button id="prev" aria-label="Mês anterior">‹</button><select id="month" aria-label="Mês"></select><button id="next" aria-label="Próximo mês">›</button></div>
+<p class="mut" style="margin:10px 0 0">Bônus do mês</p>
+<div class="big" id="total"></div>
+<div id="monthText"></div><progress id="monthBar" max="100" value="0"></progress>
+<div id="parts"></div>
+<label class="line" style="justify-content:flex-start;gap:10px;align-items:center;cursor:pointer"><input type="checkbox" id="wash" disabled style="width:22px;height:22px">Enviei as fotos da viatura neste mês (R$ 100)</label>
+</section>
+
+<style>
+.week{border-top:1px solid var(--line);padding:10px 0}
+.days{display:grid;grid-template-columns:repeat(7,1fr);gap:4px;margin-top:6px}
+.days button{padding:4px 0;font-size:12px}
+.days b{display:block;font-size:17px}
+.days .hit{background:var(--okbg)}.days .sel{border:2px solid var(--acc)}.days .out{border-style:dashed;color:var(--mut)}
+.ok{color:var(--ok);font-weight:600}
+</style>
+<section><h2>Semanas do mês</h2><div class="mut">Domingo a sábado. Toque num dia para editar.</div><div id="weeks"></div></section>
+
+<style>
+.scroll{overflow-x:auto}
+table{width:100%;border-collapse:collapse;font-size:13px;font-variant-numeric:tabular-nums}
+th,td{padding:6px 4px;text-align:right;border-top:1px solid var(--line);white-space:nowrap}
+th:first-child,td:first-child{text-align:left}
+td button{padding:2px 6px}
+tfoot td{font-weight:700}
+</style>
+<section><h2>Ano de 2027</h2><div class="scroll"><table>
+<thead><tr><th>Mês</th><th>Serv.</th><th>Diário</th><th>Semanal</th><th>Mensal + carro</th><th>Total</th></tr></thead>
+<tbody id="year"></tbody><tfoot id="yearTotal"></tfoot></table></div></section>
+</main>
+<script>
+const R={day:4,extra:20,week:24,weekPay:100,month:100,monthPay:500,wash:100};
+const MONTHS="Janeiro Fevereiro Março Abril Maio Junho Julho Agosto Setembro Outubro Novembro Dezembro".split(" ");
+const $=id=>document.getElementById(id);
+const iso=d=>d.toISOString().slice(0,10), utc=(y,m,d)=>new Date(Date.UTC(y,m,d));
+const add=(s,n)=>iso(new Date(Date.parse(s)+n*864e5));
+const br=s=>s.slice(8)+"/"+s.slice(5,7);
+const money=v=>"R$ "+v.toLocaleString("pt-BR");
+const data={};            // "2027-01-05" -> services
+const get=s=>data[s]||0;
+const extra=n=>Math.max(0,n-R.day)*R.extra;
+const weekSum=sun=>[0,1,2,3,4,5,6].reduce((t,i)=>t+get(add(sun,i)),0);
+function monthCalc(m){
+  const n=utc(2027,m+1,0).getUTCDate(), key="2027-"+String(m+1).padStart(2,"0");
+  let count=0,daily=0,weekly=0;
+  for(let d=1;d<=n;d++){
+    const s=key+"-"+String(d).padStart(2,"0"), c=get(s);
+    count+=c; daily+=extra(c);
+    // a semana é paga no mês em que cai o sábado
+    if(new Date(s).getUTCDay()===6 && weekSum(add(s,-6))>=R.week) weekly+=R.weekPay;
+  }
+  const monthly=count>=R.month?R.monthPay:0, wash=get(key+"-wash")?R.wash:0;
+  return {key,n,count,daily,weekly,monthly,wash,total:daily+weekly+monthly+wash};
+}
+const now=new Date(), today=iso(utc(now.getFullYear(),now.getMonth(),now.getDate()));
+let sel=today>="2027-01-01"&&today<="2027-12-31"?today:"2027-01-01";
+let month=Number(sel.slice(5,7))-1, ready=false;
+
+function el(tag,text,cls){const e=document.createElement(tag);if(text!==undefined)e.textContent=text;if(cls)e.className=cls;return e}
+function render(){
+  const c=get(sel), m=monthCalc(month);
+  $("date").value=sel;
+  if(document.activeElement!==$("count")) $("count").value=c;
+  for(const id of ["count","plus"]) $(id).disabled=!ready;
+  $("minus").disabled=!ready||c===0;
+  $("dayInfo").textContent = c>R.day ? `${c-R.day} acima da meta: ${money(extra(c))} hoje neste dia`
+    : c===R.day ? `Meta do dia feita. O próximo já vale ${money(R.extra)}` : `Faltam ${R.day-c} para a meta do dia (${R.day})`;
+  $("dayInfo").textContent=$("dayInfo").textContent.replace(" hoje neste dia"," neste dia");
+  $("wash").checked=!!get(m.key+"-wash"); $("wash").disabled=!ready;
+  $("month").value=month; $("prev").disabled=month===0; $("next").disabled=month===11;
+  $("total").textContent=money(m.total);
+  $("monthText").textContent=`${m.count} de ${R.month} serviços` + (m.count<R.month?` · faltam ${R.month-m.count}`:" · meta batida");
+  $("monthBar").value=Math.min(m.count,R.month);
+  $("parts").replaceChildren(...[["Diário",m.daily],["Semanal",m.weekly],["Meta do mês",m.monthly],["Lavagem de carro",m.wash]].map(([a,b])=>{const d=el("div",undefined,"line");d.append(el("span",a),el("span",money(b)));return d}));
+
+  const weeks=[], first=m.key+"-01", last=m.key+"-"+m.n;
+  for(let sun=add(first,-new Date(first).getUTCDay()); sun<=last; sun=add(sun,7)){
+    const sat=add(sun,6), t=weekSum(sun), box=el("div",undefined,"week"), head=el("div",undefined,"row");
+    const paidIn=sat.startsWith("2028")?"janeiro de 2028":MONTHS[Number(sat.slice(5,7))-1].toLowerCase();
+    head.append(el("strong",`${br(sun)} a ${br(sat)}: ${t} de ${R.week}`), el("span", t>=R.week?`+${money(R.weekPay)}`:`faltam ${R.week-t}`, t>=R.week?"ok":"mut"));
+    box.append(head);
+    if(sat>last) box.append(el("div",`Bônus desta semana entra em ${paidIn}.`,"mut"));
+    const days=el("div",undefined,"days");
+    ["Dom","Seg","Ter","Qua","Qui","Sex","Sáb"].forEach((name,i)=>{
+      const s=add(sun,i), b=el("button"); b.append(el("span",`${name} ${s.slice(8)}`),el("b",get(s)));
+      b.className=[get(s)>R.day?"hit":"",s===sel?"sel":"",s.startsWith(m.key)?"":"out"].join(" ");
+      b.disabled=s>"2027-12-31"; b.setAttribute("aria-label",`${br(s)}: ${get(s)} serviços`);
+      b.onclick=()=>{sel=s;render();$("date").scrollIntoView({block:"center",behavior:"smooth"})};
+      days.append(b);
+    });
+    box.append(days); weeks.push(box);
+  }
+  $("weeks").replaceChildren(...weeks);
+
+  const sum=[0,0,0,0,0];
+  $("year").replaceChildren(...MONTHS.map((name,i)=>{
+    const x=monthCalc(i), tr=el("tr"), td=el("td"), b=el("button",name.slice(0,3));
+    b.onclick=()=>{month=i;sel=x.key+"-01";render();$("month").scrollIntoView({behavior:"smooth"})};
+    td.append(b); tr.append(td);
+    [x.count,x.daily,x.weekly,x.monthly+x.wash,x.total].forEach((v,j)=>{sum[j]+=v;tr.append(el("td",j?money(v):v))});
+    return tr;
+  }));
+  const tr=el("tr"); tr.append(el("td","Ano"),...sum.map((v,j)=>el("td",j?money(v):v))); $("yearTotal").replaceChildren(tr);
+}
+
+/* armazenamento: um documento por mês, privado; sem banco, fica no navegador */
+let col=null; const dirty=new Set(); let saving=false;
+function monthDoc(k){const d={};for(const s in data) if(s.startsWith(k)) d[s.slice(8)]=data[s];return {d}}
+function apply(k,d){for(const s in data) if(s.startsWith(k)) delete data[s];for(const day in d) data[k+"-"+day]=d[day]}
+async function flush(){
+  if(saving) return; saving=true;
+  while(dirty.size){
+    const k=dirty.values().next().value; dirty.delete(k);
+    try{
+      if(col) await col.doc(k).set(monthDoc(k)); else localStorage.setItem("bonus2027",JSON.stringify(data));
+      $("status").textContent=col?"Salvo":"Salvo só neste navegador";
+    }catch(e){dirty.add(k);$("status").textContent="Não foi possível salvar. Faça a alteração de novo para tentar.";break}
+  }
+  saving=false;
+}
+function setCount(n){
+  if(!ready) return;
+  n=Math.max(0,Math.min(99,Math.floor(n)||0));
+  if(n) data[sel]=n; else delete data[sel];
+  dirty.add(sel.slice(0,7)); $("status").textContent="Salvando…"; render(); flush();
+}
+$("wash").onchange=e=>{
+  if(!ready) return;
+  const k="2027-"+String(month+1).padStart(2,"0");
+  if(e.target.checked) data[k+"-wash"]=1; else delete data[k+"-wash"];
+  dirty.add(k); $("status").textContent="Salvando…"; render(); flush();
+};
+$("plus").onclick=()=>setCount(get(sel)+1);
+$("minus").onclick=()=>setCount(get(sel)-1);
+$("count").onchange=e=>setCount(Number(e.target.value));
+$("date").onchange=e=>{const v=e.target.value;if(v>="2026-12-27"&&v<="2027-12-31"){sel=v;if(v>="2027")month=Number(v.slice(5,7))-1;else month=0}render()};
+MONTHS.forEach((n,i)=>$("month").add(new Option(n+" 2027",i)));
+$("month").onchange=e=>{month=Number(e.target.value);sel="2027-"+String(month+1).padStart(2,"0")+"-01";render()};
+$("prev").onclick=()=>{month--;sel="2027-"+String(month+1).padStart(2,"0")+"-01";render()};
+$("next").onclick=()=>{month++;sel="2027-"+String(month+1).padStart(2,"0")+"-01";render()};
+render();
+
+function local(){
+  try{Object.assign(data,JSON.parse(localStorage.getItem("bonus2027")||"{}"))}catch(e){}
+  ready=true;$("status").textContent="Os dados ficam salvos só neste navegador.";render();
+}
+(async()=>{
+  const db=await window.claude?.use?.("db"), user=await window.claude?.use?.("user");
+  if(!db||!user) return local();
+  const id=await user.id(); if(!id) return local();
+  col=db.collection("data/users/"+id);
+  const slow=setTimeout(()=>{if(!ready)$("status").textContent="Ainda sem conexão com seus dados. Recarregue a página."},10000);
+  col.onSnapshot(q=>{
+    if(!ready && q.metadata?.fromCache && !q.docs.length) return;
+    q.docs.forEach(s=>{if(!dirty.has(s.id)&&!saving) apply(s.id,s.data().d||{})});
+    if(!ready){ready=true;clearTimeout(slow);$("status").textContent="Dados carregados"}
+    render();
+  },()=>{$("status").textContent="Não foi possível carregar seus dados. Recarregue a página."});
+})().catch(()=>{$("status").textContent="Não foi possível carregar seus dados. Recarregue a página."});
+</script>
+</body>
+</html>
